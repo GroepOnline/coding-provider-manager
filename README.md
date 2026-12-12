@@ -6,7 +6,7 @@ Version **0.4** adds a full OpenTUI dashboard, a stable JSONL agent protocol, pr
 
 | | |
 |---|---|
-| Package | `@groeponline/coding-provider-manager` |
+| Package | `@onlinechefgroep/coding-provider-manager` |
 | CLI | `cpm` |
 | License | [MIT](LICENSE) |
 | Node | **22.12+** |
@@ -65,7 +65,7 @@ If `npm link` fails with an EPERM / path-length error, prefer `node .\dist\cli.j
 
 ```powershell
 npm pack
-npm install -g .\onlinechefgroep-coding-provider-manager-0.4.0.tgz
+npm install -g .\onlinechefgroep-coding-provider-manager-0.4.1.tgz
 cpm --version
 ```
 
@@ -74,9 +74,9 @@ OpenTUI is optional. Package managers that omit optional dependencies keep every
 ### Uninstall
 
 ```powershell
-npm unlink -g @groeponline/coding-provider-manager
+npm unlink -g @onlinechefgroep/coding-provider-manager
 # or, if installed from a tarball:
-npm uninstall -g @groeponline/coding-provider-manager
+npm uninstall -g @onlinechefgroep/coding-provider-manager
 ```
 
 ## Quick start
@@ -272,6 +272,23 @@ cpm sync pull bc-scan-arm
 Normal bundles exclude the encrypted vault and all client-owned OAuth state. `--secrets` decrypts values only in memory, transports them through SSH stdin, and re-encrypts them with the destination's CPM master key.
 
 For deterministic headless installs, supply a base64-encoded 32-byte `CPM_MASTER_KEY`.
+
+## Unified provider binding (reviewable standalone launch)
+
+```bash
+cpm agent call provider.architecture
+cpm agent call provider.binding.preview --params '{"surface":"pi","mode":"native","provider":"openai","account":"openai-codex-work","model":"gpt-5.6-luna"}'
+cpm run pi --provider openai --account openai-codex-work --model gpt-5.6-luna
+```
+
+The Pi extension must already be installed and the selected slot authenticated in Pi.
+This selects the initial model; it does not pin the interactive session or change a global
+account. CPM does not resolve or export the Pi credential. In fleet mode this native launch
+is refused. OpenCodex owns gateway routing and usage; Devin and Gemini remain vendor-managed
+where no verified injection contract exists. Binding preview is read-only and never authorizes
+fallback or asserts live quota, entitlement or gateway policy enforcement.
+
+See [unified provider architecture](docs/unified-provider-architecture.md).
 
 ## Pi Z.AI integration
 

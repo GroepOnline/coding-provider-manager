@@ -10,6 +10,7 @@ import { renderPlan } from "./core/render.js";
 import { atomicWrite } from "./core/fs.js";
 import { createBackup, listBackups, rollbackBackup } from "./core/backup.js";
 import { runInherited } from "./core/run.js";
+import { piAccountLaunch, previewProviderBinding } from "./provider-integration/index.js";
 import {
   applyCommandHelpGroups,
   CLI_HELP_EXAMPLES,
@@ -841,16 +842,27 @@ program.command("run")
   .option("-p, --provider <id>", "provider ID")
   .option("-m, --model <id>", "model ID")
   .option("--key <alias>", "named key slot")
-  .option("--account <selector>", "saved OAuth/account selector for Codex, OpenCode or GitHub-backed tools")
+  .option("--account <selector>", "saved OAuth/account selector; for Pi use the full native provider slot ID")
   .action(async (tool: ToolId, args: string[], options) => {
     const adapter = adapterMap.get(tool);
+    const provider = getProvider(await activeProviderId(options.provider));
+    if (tool === "pi" && (options.account || provider.id === "openai")) {
+      if (options.provider !== "openai" || typeof options.account !== "string" || typeof options.model !== "string" || options.key) {
+        throw new Error("Pi named launch requires --provider openai --account <Pi provider slot> --model <exact-id>; no --key");
+      }
+      const config = await loadProviderSecurityConfig(home);
+      previewProviderBinding({ surface: "pi", mode: "native", provider: "openai", account: options.account, model: options.model }, config.fleetMode, process.env.OPENAI_PI_ACCOUNTS);
+      const launch = piAccountLaunch(options.account, options.model, args, process.env.OPENAI_PI_ACCOUNTS);
+      // Pi owns these credentials. Do not resolve a CPM key, mutate an account driver, or copy OAuth.
+      process.exitCode = await runInherited(launch.command, launch.args, {});
+      return;
+    }
     if (options.account) {
       const driver = ["codex", "codex-app", "codex-ide"].includes(tool) ? "codex-multi-auth" : tool === "opencode" ? "opencode-codex-multi-auth" : ["copilot-cli", "github-copilot"].includes(tool) ? "github" : undefined;
       if (!driver) throw new Error(`${tool} has no account-switch driver`);
       await useDriverAccount(driver, options.account);
     }
     if (!adapter?.command || !adapter.runtimeEnv) throw new Error(`${tool} has no CPM runtime launcher`);
-    const provider = getProvider(await activeProviderId(options.provider));
     if (provider.allowedTools && !provider.allowedTools.includes(tool)) throw new Error(`${tool} is not enabled for ${provider.id}`);
     const ctx = await contextFor(provider, { model: options.model, keyAlias: options.key });
     let providerEnv: Record<string, string> = {};

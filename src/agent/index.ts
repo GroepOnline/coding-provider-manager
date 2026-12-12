@@ -1,4 +1,7 @@
 import readline from "node:readline";
+import { normalizeProviderObservation } from "../provider-integration/observations.js";
+import { providerArchitecture, previewProviderBinding } from "../provider-integration/index.js";
+import { loadProviderSecurityConfig } from "../provider-security/config.js";
 import type { AgentRequest, AgentResponse } from "../types.js";
 import { providers, getProvider } from "../providers/catalog.js";
 import { adapters } from "../adapters/index.js";
@@ -23,6 +26,9 @@ import {
 export const agentMethods = [
   "system.status",
   "providers.list",
+  "provider.architecture",
+  "provider.binding.preview",
+  "provider.observation.normalize",
   "models.list",
   "apps.list",
   "resources.list",
@@ -72,6 +78,13 @@ export async function dispatchAgentRequest(home: string, request: AgentRequest):
         const state = await loadState(home);
         const registry = await loadRegistry(home);
         result = { version: "0.4.0", home, state, resources: { total: registry.resources.length, enabled: registry.resources.filter((item) => item.enabled).length }, tools: detectAdapters(adapters), accountDrivers: accountDriverSummaries() };
+        break;
+      }
+      case "provider.architecture": result = providerArchitecture(); break;
+      case "provider.observation.normalize": result = normalizeProviderObservation(params.observation); break;
+      case "provider.binding.preview": {
+        const config = await loadProviderSecurityConfig(home);
+        result = previewProviderBinding(params, config.fleetMode, process.env.OPENAI_PI_ACCOUNTS);
         break;
       }
       case "providers.list": {
