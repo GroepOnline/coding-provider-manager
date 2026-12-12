@@ -16,6 +16,15 @@ describe("read-only observation projection", () => {
     const result = normalizeProviderObservation({ source: "opencodex", entry: { timestamp: 1797076800000, usageStatus: "reported", usage: { inputTokens: 10803, cacheReadInputTokens: 10624, outputTokens: 20 }, attempts: [{ usage: { inputTokens: 99999 } }] } });
     expect(result).toMatchObject({ usageOwner: "opencodex", scope: "gateway-request", accounting: "diagnostic-only", usage: { promptTokens: 10803, cacheReadTokens: 10624, cachedPromptFraction: 10624/10803 } });
   });
+  it("validates cache writes even when reads are unknown", () => {
+    const observe = (usage: Record<string, number>) => normalizeProviderObservation({ source: "opencodex", entry: { timestamp: 0, usageStatus: "reported", usage } });
+    expect(() => observe({ inputTokens: 1, cacheCreationInputTokens: 2 })).toThrow(/exceed/);
+    expect(() => observe({ inputTokens: 3, cacheReadInputTokens: 2, cacheCreationInputTokens: 2 })).toThrow(/exceed/);
+    expect(observe({ inputTokens: 1, cacheCreationInputTokens: 1 })).toMatchObject({ usage: { cacheReadTokens: null, cacheWriteTokens: 1, cachedPromptFraction: null } });
+  });
+  it("rejects non-string OCX statuses instead of coercing them", () => {
+    expect(() => normalizeProviderObservation({ source: "opencodex", entry: { timestamp: 0, usageStatus: ["reported"] } })).toThrow(/status/);
+  });
   it("keeps unavailable usage unknown and rejects invalid counters and sources", () => {
     expect(normalizeProviderObservation({ source: "opencodex", entry: { timestamp: 1797076800000, usageStatus: "estimated", usage: { inputTokens: 100 } } })).toMatchObject({ usage: null, quota: null });
     expect(() => normalizeProviderObservation({ source: "opencodex", entry: { timestamp: 1797076800000, usageStatus: "reported", usage: { inputTokens: 1, cacheReadInputTokens: 2 } } })).toThrow(/exceed/);

@@ -36,12 +36,13 @@ function quota(value: unknown) {
   return { source: q.source, observedAt: iso(q.observedAt), values };
 }
 function usage(prompt: number | null, read: number | null, write: number | null, output: number | null, reasoning: number | null) {
-  const valid = prompt !== null && read !== null && read <= prompt && (write === null || write <= prompt - read);
-  if (prompt !== null && read !== null && !valid) throw new Error("Cache token counts exceed prompt");
+  if (prompt !== null && ((read !== null && read > prompt) || (write !== null && write > prompt - (read ?? 0)))) {
+    throw new Error("Cache token counts exceed prompt");
+  }
   return {
     promptTokens: prompt, cacheReadTokens: read, cacheWriteTokens: write,
     outputTokens: output, reasoningTokens: reasoning,
-    cachedPromptFraction: valid && prompt > 0 ? read / prompt : null,
+    cachedPromptFraction: prompt !== null && prompt > 0 && read !== null ? read / prompt : null,
   };
 }
 export function normalizeProviderObservation(value: unknown) {
@@ -65,7 +66,7 @@ export function normalizeProviderObservation(value: unknown) {
   if (input.source === "opencodex") {
     const entry = record(input.entry);
     // Canonical OCX inputTokens already includes cache read and creation. Never add those again.
-    if (!["reported", "unreported", "unsupported", "estimated"].includes(String(entry.usageStatus))) throw new Error("Unknown OCX usage status");
+    if (typeof entry.usageStatus !== "string" || !["reported", "unreported", "unsupported", "estimated"].includes(entry.usageStatus)) throw new Error("Unknown OCX usage status");
     if (typeof entry.timestamp !== "number" || !Number.isFinite(entry.timestamp) || Math.abs(entry.timestamp) > 8640000000000000) throw new Error("Invalid observation timestamp");
     const u = entry.usageStatus === "reported" && entry.usage != null ? record(entry.usage) : null;
     const tokens = u ? usage(count(u.inputTokens), count(u.cacheReadInputTokens ?? u.cachedInputTokens), count(u.cacheCreationInputTokens), count(u.outputTokens), count(u.reasoningOutputTokens)) : null;
