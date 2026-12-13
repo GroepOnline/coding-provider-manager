@@ -99,7 +99,39 @@ printf '%s\\n' "$@"
             "gpt-5.6-luna"
           ).status
         ).not.toBe(0);
+        const keyAdd = spawnSync(
+          process.execPath,
+          [cliJs, "key", "add", "openai", "fixture"],
+          { cwd: root, encoding: "utf8", env, input: "fixture-secret\n" }
+        );
+        expect(keyAdd.status, keyAdd.stderr).toBe(0);
         const config = path.join(home, ".config", "coding-provider-manager");
+        fs.writeFileSync(
+          path.join(config, "resources.json"),
+          JSON.stringify({
+            schemaVersion: 1,
+            resources: [
+              {
+                id: "pi-resource",
+                kind: "mcp",
+                enabled: true,
+                targets: ["pi"],
+                config: { type: "remote", url: "https://example.invalid" },
+                secretRefs: {
+                  PI_RESOURCE: {
+                    scope: "provider/openai",
+                    keyAlias: "fixture",
+                  },
+                },
+              },
+            ],
+          })
+        );
+        const resourced = run(...args);
+        expect(resourced.status, resourced.stderr).toBe(0);
+        expect(resourced.stdout.split(/\r?\n/)[0]).toBe(
+          "PI_RESOURCE=fixture-secret"
+        );
         fs.mkdirSync(path.join(config, "provider-security"), {
           recursive: true,
         });

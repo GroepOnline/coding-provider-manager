@@ -1414,7 +1414,12 @@ program
         args,
         process.env.OPENAI_PI_ACCOUNTS
       );
-      const catalog = await runCaptured(launch.command, ["--list-models"], {});
+      const resourceEnv = await resourceRuntimeEnv(home, tool);
+      const catalog = await runCaptured(
+        launch.command,
+        ["--list-models"],
+        resourceEnv
+      );
       if (catalog.code !== 0)
         throw new Error(
           "Pi could not list its exact runtime model catalog; refusing to launch by fuzzy model match"
@@ -1426,8 +1431,12 @@ program
           `Pi does not expose exact model ${options.model} for ${options.account}; refusing fuzzy substitution`
         );
       }
-      // Pi owns these credentials. Do not resolve a CPM key, mutate an account driver, or copy OAuth.
-      process.exitCode = await runInherited(launch.command, launch.args, {});
+      // Pi owns provider credentials. Resource secrets are CPM-managed environment values for enabled Pi resources.
+      process.exitCode = await runInherited(
+        launch.command,
+        launch.args,
+        resourceEnv
+      );
       return;
     }
     if (options.account) {
