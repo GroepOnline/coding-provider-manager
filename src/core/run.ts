@@ -1,8 +1,40 @@
-import { spawn } from "node:child_process";
+import spawn from "cross-spawn";
 
-export async function runInherited(command: string, args: string[], env: Record<string, string>): Promise<number> {
+export async function runCaptured(
+  command: string,
+  args: string[],
+  env: Record<string, string>
+): Promise<{ code: number; stdout: string; stderr: string }> {
   return await new Promise((resolve, reject) => {
-    const child = spawn(command, args, { stdio: "inherit", env: { ...process.env, ...env } });
+    const child = spawn(command, args, {
+      env: { ...process.env, ...env },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const stdout: Buffer[] = [];
+    const stderr: Buffer[] = [];
+    child.stdout?.on("data", (chunk: Buffer) => stdout.push(chunk));
+    child.stderr?.on("data", (chunk: Buffer) => stderr.push(chunk));
+    child.on("error", reject);
+    child.on("close", (code) =>
+      resolve({
+        code: code ?? 1,
+        stdout: Buffer.concat(stdout).toString("utf8"),
+        stderr: Buffer.concat(stderr).toString("utf8"),
+      })
+    );
+  });
+}
+
+export async function runInherited(
+  command: string,
+  args: string[],
+  env: Record<string, string>
+): Promise<number> {
+  return await new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      stdio: "inherit",
+      env: { ...process.env, ...env },
+    });
     let forwardedSignal: NodeJS.Signals | undefined;
     const forward = (signal: NodeJS.Signals) => {
       forwardedSignal = signal;
@@ -16,7 +48,10 @@ export async function runInherited(command: string, args: string[], env: Record<
       process.off("SIGINT", onSigint);
       process.off("SIGTERM", onSigterm);
     };
-    child.on("error", (error) => { cleanup(); reject(error); });
+    child.on("error", (error) => {
+      cleanup();
+      reject(error);
+    });
     child.on("exit", (code, signal) => {
       cleanup();
       if (forwardedSignal === "SIGINT" || signal === "SIGINT") resolve(130);

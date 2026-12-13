@@ -282,7 +282,7 @@ export const providers: ProviderProfile[] = [
     aiSdkPackage: "@ai-sdk/openai",
     defaultModel: "gpt-5.6",
     models: openAIModels,
-    allowedTools: ["opencode", ...codexTools],
+    allowedTools: ["pi", "opencode", ...codexTools],
     defaultTools: ["codex", "codex-app", "codex-ide", "opencode"],
     oauthFlowIds: ["codex-chatgpt", "codex-openai-key", "codex-access-token", "opencode-openai-chatgpt"],
     capabilities: { streaming: true, toolCall: true, responses: true },

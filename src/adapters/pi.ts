@@ -5,11 +5,18 @@ import { unsupportedByPolicy } from "./helpers.js";
 
 export const piAdapter: ToolAdapter = {
   id: "pi",
-  displayName: "Pi + OnlineChefGroep pi-zai",
+  displayName: "Pi + native provider extensions",
   command: "pi",
   async plan(ctx) {
     const policy = unsupportedByPolicy(ctx, "pi");
     if (policy) return { tool: "pi", status: "unsupported", notes: policy };
+    if (ctx.provider.id === "openai") {
+      return { tool: "pi", status: "manual", notes: [
+        "Install @groeponline/openai-pi and authenticate the named slot in Pi.",
+        "Launch with cpm run pi --provider openai --account openai-codex-work --model <exact-id>.",
+        "CPM does not copy Pi OAuth credentials or change the native provider identity.",
+      ] };
+    }
     if (ctx.provider.id !== "zai-coding") {
       return { tool: "pi", status: "unsupported", notes: ["The managed Pi extension profile currently targets GroepOnline/pi-zai and Z.AI only."] };
     }
