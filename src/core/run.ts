@@ -15,7 +15,7 @@ export async function runCaptured(
     child.stdout?.on("data", (chunk: Buffer) => stdout.push(chunk));
     child.stderr?.on("data", (chunk: Buffer) => stderr.push(chunk));
     child.on("error", reject);
-    child.on("exit", (code) =>
+    child.on("close", (code) =>
       resolve({
         code: code ?? 1,
         stdout: Buffer.concat(stdout).toString("utf8"),
