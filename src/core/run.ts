@@ -1,8 +1,15 @@
-import { spawn } from "node:child_process";
+import spawn from "cross-spawn";
 
-export async function runInherited(command: string, args: string[], env: Record<string, string>): Promise<number> {
+export async function runInherited(
+  command: string,
+  args: string[],
+  env: Record<string, string>
+): Promise<number> {
   return await new Promise((resolve, reject) => {
-    const child = spawn(command, args, { stdio: "inherit", env: { ...process.env, ...env } });
+    const child = spawn(command, args, {
+      stdio: "inherit",
+      env: { ...process.env, ...env },
+    });
     let forwardedSignal: NodeJS.Signals | undefined;
     const forward = (signal: NodeJS.Signals) => {
       forwardedSignal = signal;
@@ -16,7 +23,10 @@ export async function runInherited(command: string, args: string[], env: Record<
       process.off("SIGINT", onSigint);
       process.off("SIGTERM", onSigterm);
     };
-    child.on("error", (error) => { cleanup(); reject(error); });
+    child.on("error", (error) => {
+      cleanup();
+      reject(error);
+    });
     child.on("exit", (code, signal) => {
       cleanup();
       if (forwardedSignal === "SIGINT" || signal === "SIGINT") resolve(130);
